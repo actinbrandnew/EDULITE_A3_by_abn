@@ -587,16 +587,48 @@ hardware_interface::CallbackReturn RsA3HardwareInterface::on_activate(
     std::this_thread::sleep_for(std::chrono::milliseconds(50));
   }
 
-  // ============ 步骤 2：开环控制 - 使用默认位置 (0)，跳过反馈等待 ============
+  // ============ 步骤 2：读取真实反馈位置，作为启动保持目标 ============
   RCLCPP_INFO(rclcpp::get_logger("RsA3HardwareInterface"),
-              "开环模式：所有关节使用默认位置 0.0，跳过反馈等待");
-  
+              "正在读取真实关节位置，作为启动保持目标...");
+
   std::vector<double> initial_positions(joint_configs_.size(), 0.0);
-  
+  auto wait_start = std::chrono::steady_clock::now();
+  bool all_feedback_ready = false;
+
+  while (std::chrono::steady_clock::now() - wait_start < std::chrono::seconds(2)) {
+    all_feedback_ready = true;
+    for (size_t i = 0; i < joint_configs_.size(); ++i) {
+      const auto& config = joint_configs_[i];
+      auto feedback = can_driver_->getMotorFeedback(config.motor_id);
+      if (!feedback.is_valid) {
+        all_feedback_ready = false;
+        break;
+      }
+
+      double joint_pos = (feedback.position - config.position_offset) * config.direction;
+      initial_positions[i] = std::clamp(
+          joint_pos,
+          config.lower_limit + limit_stop_margin_,
+          config.upper_limit - limit_stop_margin_);
+    }
+
+    if (all_feedback_ready) {
+      break;
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  }
+
+  if (!all_feedback_ready) {
+    RCLCPP_ERROR(rclcpp::get_logger("RsA3HardwareInterface"),
+                 "启动时未能读取全部电机反馈，拒绝进入位置保持模式");
+    return hardware_interface::CallbackReturn::ERROR;
+  }
+
   for (size_t i = 0; i < joint_configs_.size(); ++i) {
     const auto& config = joint_configs_[i];
     RCLCPP_INFO(rclcpp::get_logger("RsA3HardwareInterface"),
-                "电机 %d 初始位置：0.0 rad（开环）", config.motor_id);
+                "电机 %d 初始关节位置：%.4f rad（%.1f°）",
+                config.motor_id, initial_positions[i], initial_positions[i] * 180.0 / M_PI);
   }
 
   // ============ 步骤 3：发送保持指令（切换到正常控制） ============

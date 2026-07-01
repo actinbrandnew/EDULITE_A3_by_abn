@@ -13,7 +13,10 @@ from el_a3_sdk import ELA3Interface, LogLevel
 
 
 def main():
-    arm = ELA3Interface(can_name="can0", logger_level=LogLevel.INFO)
+    arm = ELA3Interface(
+        can_name="can0",
+        logger_level=LogLevel.INFO,
+    )
 
     if not arm.ConnectPort():
         print("连接失败，请检查 CAN 接口")
@@ -31,8 +34,8 @@ def main():
             deg = [j * 180.0 / math.pi for j in joints.to_list()]
 
             print(f"J1={deg[0]:7.2f}° J2={deg[1]:7.2f}° J3={deg[2]:7.2f}° "
-                  f"J4={deg[3]:7.2f}° J5={deg[4]:7.2f}° J6={deg[5]:7.2f}°  "
-                  f"FPS={arm.GetCanFps():.0f}", end="\r")
+                  f"J4={deg[3]:7.2f}° J5={deg[4]:7.2f}° J6={deg[5]:7.2f}° "
+                  f"J7={deg[6]:7.2f}°  FPS={arm.GetCanFps():.0f}", end="\r")
             time.sleep(0.01)
     except KeyboardInterrupt:
         print("\n\n停止")
