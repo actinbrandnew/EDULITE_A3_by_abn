@@ -13,6 +13,7 @@ from launch.substitutions import Command, FindExecutable, LaunchConfiguration, P
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
+from ament_index_python.packages import get_package_share_directory
 
 
 def generate_launch_description():
@@ -67,6 +68,14 @@ def generate_launch_description():
         )
     )
 
+    declared_arguments.append(
+        DeclareLaunchArgument(
+            "activate_trajectory_controllers",
+            default_value="false",
+            description="Activate arm/gripper trajectory controllers at startup",
+        )
+    )
+
     # Get arguments
     use_mock_hardware = LaunchConfiguration("use_mock_hardware")
     can_interface = LaunchConfiguration("can_interface")
@@ -74,6 +83,7 @@ def generate_launch_description():
     wrist_motor_type = LaunchConfiguration("wrist_motor_type")
     use_rviz = LaunchConfiguration("use_rviz")
     use_rt_sched = LaunchConfiguration("use_rt_sched")
+    activate_trajectory_controllers = LaunchConfiguration("activate_trajectory_controllers")
 
     # Get URDF via xacro
     robot_description_content = Command(
@@ -100,6 +110,18 @@ def generate_launch_description():
         [FindPackageShare("el_a3_description"), "config", "el_a3_controllers.yaml"]
     )
 
+    # zero_torque_controller 需要真实文件路径加载 Pinocchio URDF/惯量参数；
+    # YAML 中默认留空，真机 launch 在这里动态解析安装后的 share 路径。
+    desc_share = get_package_share_directory("el_a3_description")
+    zero_torque_path_overrides = {
+        "zero_torque_controller": {
+            "ros__parameters": {
+                "urdf_path": os.path.join(desc_share, "urdf", "el_a3.urdf"),
+                "inertia_config_path": os.path.join(desc_share, "config", "inertia_params.yaml"),
+            }
+        }
+    }
+
     # RViz config
     rviz_config_file = PathJoinSubstitution(
         [FindPackageShare("el_a3_description"), "config", "el_a3_view.rviz"]
@@ -115,7 +137,7 @@ def generate_launch_description():
         package="controller_manager",
         executable="ros2_control_node",
         prefix=rt_prefix,
-        parameters=[robot_description, robot_controllers],
+        parameters=[robot_description, robot_controllers, zero_torque_path_overrides],
         output="both",
         remappings=[
             ("~/robot_description", "/robot_description"),
@@ -151,6 +173,7 @@ def generate_launch_description():
         executable="spawner",
         arguments=["arm_controller", "--controller-manager", "/controller_manager",
                    "--controller-manager-timeout", "60"],
+        condition=IfCondition(activate_trajectory_controllers),
     )
 
     gripper_controller_spawner = Node(
@@ -158,6 +181,7 @@ def generate_launch_description():
         executable="spawner",
         arguments=["gripper_controller", "--controller-manager", "/controller_manager",
                    "--controller-manager-timeout", "60"],
+        condition=IfCondition(activate_trajectory_controllers),
     )
 
     delay_arm_controller_spawner = RegisterEventHandler(

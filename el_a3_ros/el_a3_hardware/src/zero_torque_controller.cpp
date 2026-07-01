@@ -10,6 +10,7 @@
 #include <fstream>
 #include <sstream>
 
+#include "ament_index_cpp/get_package_share_directory.hpp"
 #include "hardware_interface/types/hardware_interface_type_values.hpp"
 #include "pluginlib/class_list_macros.hpp"
 
@@ -39,15 +40,34 @@ controller_interface::CallbackReturn ZeroTorqueController::on_configure(
   kd_ = std::clamp(kd_, 0.0, 5.0);
 
   std::string urdf_path = get_node()->get_parameter("urdf_path").as_string();
+  inertia_config_path_ = get_node()->get_parameter("inertia_config_path").as_string();
+
+  if (urdf_path.empty() || inertia_config_path_.empty()) {
+    try {
+      const auto desc_share = ament_index_cpp::get_package_share_directory("el_a3_description");
+      if (urdf_path.empty()) {
+        urdf_path = desc_share + "/urdf/el_a3.urdf";
+      }
+      if (inertia_config_path_.empty()) {
+        inertia_config_path_ = desc_share + "/config/inertia_params.yaml";
+      }
+      RCLCPP_INFO(get_node()->get_logger(),
+                  "ZeroTorqueController paths resolved from el_a3_description share");
+    } catch (const std::exception & e) {
+      RCLCPP_WARN(get_node()->get_logger(),
+                  "Cannot resolve el_a3_description share path: %s", e.what());
+    }
+  }
+
   if (!urdf_path.empty()) {
     try {
       pinocchio::urdf::buildModel(urdf_path, model_);
       data_ = pinocchio::Data(model_);
       pinocchio_ok_ = true;
       RCLCPP_INFO(get_node()->get_logger(),
-                  "Pinocchio model loaded: nq=%d, nv=%d", model_.nq, model_.nv);
+                  "Pinocchio model loaded from %s: nq=%d, nv=%d",
+                  urdf_path.c_str(), model_.nq, model_.nv);
 
-      inertia_config_path_ = get_node()->get_parameter("inertia_config_path").as_string();
       if (!inertia_config_path_.empty() && pinocchio_ok_) {
         if (loadAndApplyCalibratedInertia(inertia_config_path_)) {
           RCLCPP_INFO(get_node()->get_logger(),

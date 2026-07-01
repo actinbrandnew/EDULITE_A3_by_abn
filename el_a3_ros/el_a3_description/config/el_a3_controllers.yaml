@@ -97,6 +97,6 @@ zero_torque_controller:
       - L6_joint
       - L7_joint
     kd: 1.0
-    # Resolved dynamically in launch files via get_package_share_directory()
+    # 留空时由 zero_torque_controller 自动从 el_a3_description share 路径解析。
     urdf_path: ""
     inertia_config_path: ""

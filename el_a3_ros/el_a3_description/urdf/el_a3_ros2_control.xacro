@@ -20,11 +20,11 @@
           <param name="host_can_id">${host_can_id}</param>
           <param name="position_kp">100.0</param>
           <param name="position_kd">4.0</param>
-          <param name="velocity_limit">10.0</param>
+          <param name="velocity_limit">0.5</param> <!-- 真机初期限制关节速度为 0.5 rad/s ≈ 28.6°/s ，源码初始值为10rad/s-->
           <!-- S-curve trajectory planning parameters (source: s_curve_generator.cpp, not compiled yet) -->
           <param name="s_curve_enabled">false</param>   <!-- Disabled: conflicts with MoveIt trajectory; enable after adding to CMakeLists.txt -->
-          <param name="max_velocity">3.0</param>        <!-- Max velocity limit rad/s -->
-          <param name="max_acceleration">15.0</param>   <!-- Max acceleration limit rad/s² -->
+          <param name="max_velocity">0.5</param>        <!-- 真机初期最大速度 0.5 rad/s ≈ 28.6°/s；源码初始值为 3.0 rad/s -->
+          <param name="max_acceleration">1.0</param>   <!-- 真机初期最大加速度 1.0 rad/s²；源码初始值为 15.0 rad/s² -->
           <param name="max_jerk">50.0</param>           <!-- Max jerk limit rad/s³ -->
           <!-- Fallback smoothing filter parameters (used when S-curve is disabled) -->
           <param name="smoothing_alpha">0.8</param>     <!-- Low-pass filter coefficient (0.8 = near-passthrough, teleop already smooths) -->
@@ -94,6 +94,7 @@
       <joint name="L1_joint">
         <param name="motor_id">1</param>
         <param name="motor_type">RS00</param>
+        <!-- 本机实测确认 ROS 端 L1 不需要额外 offset，保持 0；方向由 direction=-1.0 处理。 -->
         <param name="position_offset">0.0</param>
         <param name="direction">-1.0</param>
         <command_interface name="position">
@@ -168,6 +169,7 @@
         <param name="motor_id">4</param>
         <param name="motor_type">${wrist_motor_type}</param>
         <param name="position_offset">0.0</param>
+
         <param name="direction">1.0</param>
         <param name="kp">100.0</param>
         <param name="kd">4.0</param>
